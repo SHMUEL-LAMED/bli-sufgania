@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ריצה בלי סופגנייה</title>
+<meta name="description" content="משחק ריצה פשוט לחנוכה: קופצים מעל סופגניות, מתכופפים מתחת ללביבות מעופפות ואוספים סלט ודגים.">
+<style>
+:root{--acc:#ffd23f;--bg:#0e1830}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:#fff;font-family:Arial,"Segoe UI",sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#wrap{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;gap:8px;flex-wrap:wrap}
+h1{font-size:19px;margin:0;color:var(--acc)}
+.stats{display:flex;gap:14px;font-size:15px;font-weight:700;flex-wrap:wrap}
+#hearts{color:#ff5d73;letter-spacing:2px}
+#stage{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ctrl{display:flex;gap:10px;padding:10px}
+.ctrl button{flex:1;height:62px;font-size:20px;font-weight:800;border:0;border-radius:14px;background:var(--acc);color:#14213d;touch-action:none}
+.ctrl button:active{transform:scale(.97);filter:brightness(.92)}
+#ovl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,18,40,.78);text-align:center;padding:16px;overflow:auto}
+#ovl .box{max-width:440px}
+#ovl h2{font-size:30px;margin:0 0 8px;color:var(--acc)}
+#ovl p{margin:6px 0;line-height:1.5;font-size:16px}
+#ovl small{opacity:.8}
+#go{margin-top:14px;font-size:22px;padding:12px 36px;border:0;border-radius:14px;background:#2ec4b6;color:#fff;font-weight:800;cursor:pointer}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<header>
+  <h1>ריצה בלי סופגנייה</h1>
+  <div class="stats">
+    <span id="hearts">♥♥♥</span>
+    <span>משקל: <b id="kg">104</b> ק״ג (יעד 84)</span>
+    <span>נקודות: <b id="sc">0</b></span>
+  </div>
+</header>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="ovl"><div class="box">
+    <h2 id="ot">ריצה בלי סופגנייה</h2>
+    <p id="om">קפצו מעל הסופגניות, התכופפו מתחת ללביבות המעופפות, ואספו סלט ודגים כדי לרדת במשקל.</p>
+    <p>היעד: להגיע ל־84 ק״ג. כל פגיעה מוסיפה 4 ק״ג ומורידה חיים אחד.</p>
+    <p><small>בטלפון: הכפתורים למטה, או החלקה למעלה/למטה על המסך. במחשב: חץ למעלה או רווח לקפיצה, חץ למטה להתכופפות.</small></p>
+    <p id="ob"></p>
+    <button id="go">התחל</button>
+  </div></div>
+</div>
+<div class="ctrl">
+  <button id="bj">קפיצה ⬆</button>
+  <button id="bd">התכופפות ⬇</button>
+</div>
+</div>
+<script>
+{
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const H=400,G=330,START_KG=104,GOAL=84;
+let W=700,sc=1,ox=0,oy=0;
+let st='menu',p,obs,items,fx,spd,dist=0,score,lives,kg,inv,spawnT,t,tt=0,shake=0;
+let duckHold=false,duckT=0,best=0;
+try{best=+localStorage.getItem('bliSufganiaBest')||0}catch(e){}
+const stars=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),tw:1+Math.random()*3}));
+const bld=[];{let x=0;while(x<1200){const w=70+Math.random()*80;bld.push({x,w,h:90+Math.random()*120,m:bld.length===3,win:Array.from({length:40},()=>Math.random()<.45)});x+=w+10}}
+
+function fit(){
+  const r=cv.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
+  W=Math.max(480,Math.min(1100,H*r.width/Math.max(1,r.height)));
+  sc=Math.min(cv.width/W,cv.height/H);
+  ox=(cv.width-W*sc)/2;oy=(cv.height-H*sc)/2;
+}
+new ResizeObserver(fit).observe(cv);fit();
+
+function reset(){
+  p={x:110,y:G,vy:0,run:0,duck:false};obs=[];items=[];fx=[];
+  spd=320;dist=0;score=0;lives=3;kg=START_KG;inv=0;spawnT=1;t=0;
+  duckHold=false;duckT=0;hud();
+}
+function hud(){
+  $('hearts').textContent='♥'.repeat(Math.max(0,lives))+'♡'.repeat(Math.max(0,3-lives));
+  $('kg').textContent=kg;$('sc').textContent=total();
+}
+const total=()=>score+Math.floor(dist/50);
+
+function jump(){if(st!=='play')return;if(p.y>=G-1){p.vy=-830}}
+function spawn(){
+  const r=Math.random();
+  if(r<.42)obs.push({k:'d',x:W+40,y:G-34,w:50,h:34});
+  else if(r<.7&&t>4)obs.push({k:'l',x:W+40,y:G-98,w:58,h:30,b:Math.random()*6});
+  else items.push({k:Math.random()<.5?'s':'f',x:W+40,y:Math.random()<.5?G-170:G-42,r:20});
+  if(Math.random()<.3)items.push({k:Math.random()<.5?'s':'f',x:W+190,y:G-170,r:20});
+  spawnT=(.8+Math.random()*.8)*420/spd;
+}
+function pop(x,y,s,c){fx.push({x,y,s,c,a:1})}
+function end(win){
+  st='over';const s=total();
+  if(s>best){best=s;try{localStorage.setItem('bliSufganiaBest',best)}catch(e){}}
+  $('ot').textContent=win?'כל הכבוד! הגעת ליעד':'נגמרו החיים';
+  $('om').textContent=win?'עמדת בניסיון והגעת ל־84 ק״ג. אשריך!':'הסופגניות ניצחו הפעם. רוצה לנסות שוב?';
+  $('ob').textContent='הניקוד שלך: '+s+'  |  השיא שלך: '+best;
+  $('go').textContent='שחק שוב';
+  $('ovl').classList.remove('hidden');
+}
+
+function upd(dt){
+  t+=dt;spd=Math.min(760,320+t*9);dist+=spd*dt;duckT-=dt;
+  const wantDuck=duckHold||duckT>0;
+  p.vy+=2300*dt;if(wantDuck&&p.y<G)p.vy+=3200*dt;
+  p.y+=p.vy*dt;if(p.y>=G){p.y=G;p.vy=0}
+  p.duck=wantDuck&&p.y>=G;p.run+=dt*spd/38;
+  spawnT-=dt;if(spawnT<=0)spawn();
+  for(const o of obs)o.x-=spd*dt;
+  for(const i of items)i.x-=spd*dt;
+  const h=p.duck?52:92,L=p.x-16,R=p.x+16,T=p.y-h+6,B=p.y;
+  inv-=dt;
+  if(inv<=0)for(const o of obs){
+    const oy2=o.k==='l'?o.y+Math.sin(tt*4+o.b)*3:o.y;
+    if(!o.hit&&R>o.x+6&&L<o.x+o.w-6&&B>oy2+4&&T<oy2+o.h-2){
+      o.hit=1;lives--;kg+=4;inv=1.3;shake=.3;pop(p.x,p.y-110,'+4 ק״ג','#ff6b6b');hud();
+      if(lives<=0)return end(false);break;
+    }
+  }
+  for(const i of items){
+    if(!i.got&&Math.abs(i.x-p.x)<i.r+16&&i.y>T-i.r&&i.y<B+i.r){
+      i.got=1;score+=10;kg-=1;pop(i.x,i.y-20,'−1 ק״ג','#7CFC9A');hud();
+      if(kg<=GOAL)return end(true);
+    }
+  }
+  obs=obs.filter(o=>o.x>-90);items=items.filter(i=>i.x>-40&&!i.got);
+  for(const f of fx){f.y-=40*dt;f.a-=dt*1.2}fx=fx.filter(f=>f.a>0);
+  $('sc').textContent=total();
+}
+
+/* ---------- ציור ---------- */
+function circ(x,y,r){cx.beginPath();cx.arc(x,y,r,0,Math.PI*2);cx.fill()}
+function ell(x,y,a,b){cx.beginPath();cx.ellipse(x,y,a,b,0,0,Math.PI*2);cx.fill()}
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h);cx.fill()}
+
+function drawBg(){
+  const g=cx.createLinearGradient(0,0,0,G);g.addColorStop(0,'#0b1430');g.addColorStop(1,'#2b4a7a');
+  cx.fillStyle=g;cx.fillRect(0,0,W,G);
+  cx.fillStyle='#fff';
+  for(const s of stars){cx.globalAlpha=.3+.7*Math.abs(Math.sin(tt*s.tw+s.x*9));cx.fillRect(s.x*W,s.y*G*.55,2,2)}
+  cx.globalAlpha=1;cx.fillStyle='#fdf0c2';circ(W-90,62,26);
+  cx.fillStyle='#0b1430';circ(W-78,55,24);
+  const off=(dist*.25)%1200;
+  for(let k=0;k*1200-off<W+200;k++)for(const b of bld){
+    const x=b.x+k*1200-off;if(x>W||x+b.w<0)continue;
+    const top=G-b.h;cx.fillStyle='#1b2c4f';cx.fillRect(x,top,b.w,b.h);
+    let n=0;for(let wy=top+14;wy<G-20;wy+=26)for(let wx=x+10;wx<x+b.w-16;wx+=22){
+      cx.fillStyle=b.win[n++%40]?'#ffd98a':'#26395f';cx.fillRect(wx,wy,10,14)}
+    if(b.m)menorah(x+b.w/2,top-6);
+  }
+  cx.fillStyle='#d8b47a';cx.fillRect(0,G,W,H-G);
+  cx.fillStyle='#b8925a';cx.fillRect(0,G,W,5);
+  cx.strokeStyle='#c6a066';cx.lineWidth=2;
+  for(let x=-(dist%60);x<W;x+=60){cx.beginPath();cx.moveTo(x,G+5);cx.lineTo(x-20,H);cx.stroke()}
+}
+function menorah(x,y){
+  cx.strokeStyle='#e8c35a';cx.lineWidth=3;cx.lineCap='round';
+  cx.beginPath();cx.moveTo(x-6,y);cx.lineTo(x+6,y);cx.moveTo(x,y);cx.lineTo(x,y-26);cx.stroke();
+  cx.beginPath();cx.moveTo(x-36,y-22);cx.lineTo(x+36,y-22);cx.stroke();
+  for(let i=-4;i<=4;i++){
+    const fx2=x+i*9,fy=i===0?y-34:y-26;
+    cx.fillStyle='#ff9f1c';ell(fx2,fy-4+Math.sin(tt*10+i)*.6,2.6,5);
+    cx.fillStyle='#ffe066';ell(fx2,fy-3,1.3,2.6);
+  }
+}
+function drawP(){
+  if(inv>0&&Math.floor(inv*12)%2)return;
+  cx.save();cx.translate(p.x,p.y);
+  if(p.duck)cx.scale(1.15,.58);
+  const air=p.y<G-1,ph=Math.sin(p.run),a=air?.6:ph*.7;
+  cx.lineCap='round';
+  const leg=(x,an)=>{cx.strokeStyle='#151515';cx.lineWidth=9;cx.beginPath();cx.moveTo(x,-38);
+    const fx2=x+Math.sin(an)*20,fy=-38+Math.cos(an)*34;cx.lineTo(fx2,fy);cx.stroke();
+    cx.fillStyle='#000';ell(fx2+4,fy+2,7,4)};
+  leg(-4,a);leg(4,-a);
+  cx.strokeStyle='#f4f4f4';cx.lineWidth=7;
+  cx.beginPath();cx.moveTo(-10,-72);cx.lineTo(-10-Math.sin(ph)*14,-50);cx.stroke();
+  cx.fillStyle='#f4f4f4';rr(-15,-80,30,44,8);
+  cx.fillStyle='#151515';cx.fillRect(-15,-44,30,7);
+  cx.strokeStyle='#ffffff';cx.lineWidth=1.5;
+  for(const s of[-12,-9,10,13]){cx.beginPath();cx.moveTo(s,-38);cx.lineTo(s+Math.sin(p.run+s)*3,-24);cx.stroke()}
+  cx.strokeStyle='#f4f4f4';cx.lineWidth=7;
+  cx.beginPath();cx.moveTo(10,-72);cx.lineTo(10+Math.sin(ph)*14,-50);cx.stroke();
+  cx.fillStyle='#f1c27d';circ(0,-92,13);
+  cx.fillStyle='#111';cx.beginPath();cx.arc(0,-97,10.5,Math.PI,0);cx.fill();
+  cx.fillStyle='#222';circ(7,-93,2);
+  cx.strokeStyle='#4a2e14';cx.lineWidth=2;cx.beginPath();cx.arc(-9,-84,3,-1.5,2.5);cx.stroke();
+  cx.restore();
+}
+function donut(o){
+  const x=o.x+o.w/2,y=o.y+o.h/2;
+  cx.fillStyle='rgba(0,0,0,.2)';ell(x,G+2,o.w/2,4);
+  cx.fillStyle='#c47a35';ell(x,y+3,o.w/2,o.h/2-1);
+  cx.fillStyle='#fffaf0';ell(x,y-3,o.w/2-5,o.h/2-8);
+  cx.fillStyle='#d62839';circ(x,y-5,5);
+}
+function latke(o){
+  const y=o.y+Math.sin(tt*4+o.b)*3,x=o.x+o.w/2;
+  cx.strokeStyle='rgba(255,255,255,.5)';cx.lineWidth=2;
+  for(const d of[-6,0,6]){cx.beginPath();cx.moveTo(o.x+o.w+6,y+15+d);cx.lineTo(o.x+o.w+22,y+15+d);cx.stroke()}
+  cx.fillStyle='#b5762a';ell(x,y+17,o.w/2,o.h/2-2);
+  cx.fillStyle='#e0a83e';ell(x,y+14,o.w/2-2,o.h/2-4);
+  cx.fillStyle='#a8641f';for(const d of[[-12,-2],[6,2],[14,-3],[-2,3]])circ(x+d[0],y+14+d[1],2.5);
+}
+function salad(i,y){
+  cx.fillStyle='#2d9b4e';circ(i.x-8,y-4,8);circ(i.x+8,y-4,8);circ(i.x,y-9,9);
+  cx.fillStyle='#e63946';circ(i.x+4,y-6,3.5);
+  cx.fillStyle='#f1f3f5';cx.beginPath();cx.arc(i.x,y-2,17,0,Math.PI);cx.fill();
+}
+function fish(i,y){
+  cx.fillStyle='#4cc9f0';ell(i.x,y,18,10);
+  cx.beginPath();cx.moveTo(i.x+14,y);cx.lineTo(i.x+28,y-10);cx.lineTo(i.x+28,y+10);cx.fill();
+  cx.fillStyle='#fff';circ(i.x-9,y-2,3.5);cx.fillStyle='#111';circ(i.x-10,y-2,1.8);
+}
+function draw(){
+  cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#0e1830';cx.fillRect(0,0,cv.width,cv.height);
+  let sx=0;if(shake>0){sx=(Math.random()-.5)*10}
+  cx.setTransform(sc,0,0,sc,ox+sx*sc,oy);
+  cx.save();cx.beginPath();cx.rect(0,0,W,H);cx.clip();
+  drawBg();
+  if(p){
+    for(const i of items){const y=i.y+Math.sin(tt*5+i.x*.05)*4;i.k==='s'?salad(i,y):fish(i,y)}
+    for(const o of obs)o.k==='d'?donut(o):latke(o);
+    drawP();
+    cx.font='bold 20px Arial';cx.textAlign='center';
+    for(const f of fx){cx.globalAlpha=Math.max(0,f.a);cx.fillStyle=f.c;cx.fillText(f.s,f.x,f.y)}
+    cx.globalAlpha=1;
+  }
+  cx.restore();
+}
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;shake-=dt;
+  if(st==='play')upd(dt);else dist+=60*dt;
+  draw();requestAnimationFrame(loop);
+}
+
+/* ---------- שליטה ---------- */
+$('go').addEventListener('click',()=>{reset();st='play';$('ovl').classList.add('hidden')});
+$('bj').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+const bd=$('bd');
+bd.addEventListener('pointerdown',e=>{e.preventDefault();duckHold=true});
+for(const ev of['pointerup','pointerleave','pointercancel'])bd.addEventListener(ev,()=>{duckHold=false});
+addEventListener('keydown',e=>{
+  if(['ArrowUp','Space','KeyW'].includes(e.code)){e.preventDefault();if(st!=='play'&&!e.repeat){$('go').click()}else jump()}
+  if(['ArrowDown','KeyS'].includes(e.code)){e.preventDefault();duckHold=true}
+});
+addEventListener('keyup',e=>{if(['ArrowDown','KeyS'].includes(e.code))duckHold=false});
+let ty=null;
+cv.addEventListener('touchstart',e=>{ty=e.touches[0].clientY},{passive:true});
+cv.addEventListener('touchend',e=>{
+  if(ty===null)return;const dy=e.changedTouches[0].clientY-ty;ty=null;
+  if(dy>30)duckT=.6;else jump();
+},{passive:true});
+cv.addEventListener('mousedown',()=>jump());
+
+reset();st='menu';
+if(best)$('ob').textContent='השיא שלך: '+best;
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
