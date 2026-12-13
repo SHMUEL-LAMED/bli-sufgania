@@ -126,6 +126,14 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
 #infinite{background:linear-gradient(120deg,#164d6d,#244490);border-color:#71dfff}
 #route{max-width:94vw}
 @media(max-height:500px){#task,#chain{display:inline;font-size:11px;margin-inline:4px}}
+#daily{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;padding:12px 15px;text-align:right;color:#fff;background:linear-gradient(115deg,#17476a,#302952);border:1px solid #65deda88;border-radius:16px;cursor:pointer;margin:14px 0 0;font-size:16px}
+#daily small{display:block;color:#c6dbef;font-size:13px;margin-top:4px}
+#daily strong{color:#8dffed;white-space:nowrap}
+#slow{pointer-events:auto;position:absolute;bottom:14px;right:16px;background:#102940eb;color:#c0f8ff;border:1px solid #73e3fb88;border-radius:18px;padding:10px 15px;font-weight:800;font-size:14px;cursor:pointer}
+#slow.ready{background:#75f3e6;color:#082338;box-shadow:0 0 19px #68ffdf88}
+#slow:disabled{cursor:default}
+#stage.freeze{box-shadow:inset 0 0 60px #4fdcff}
+#stage.freeze #cv{filter:saturate(.62) hue-rotate(15deg)}
 </style>
 </head>
 <body>
@@ -145,7 +153,7 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
     </div>
   </div>
 
-  <div id="ovl">
+  <button id="slow" class="hidden" disabled>האטה</button><div id="ovl">
     <div class="card">
       <div class="ring"></div>
       <div class="avatar"><canvas id="av" width="272" height="272"></canvas></div>
@@ -156,10 +164,10 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
 <div id="places"></div><div id="saveHint"></div><button class="mapLink" id="mapBack">חזרה</button>
 </section><section id="pMenu">
         <h2>ריצה בלי סופגנייה</h2>
-        <p class="tag">לחץ שוב באוויר לקפיצה כפולה. כל שלוש התחמקויות ברצף שוות 30 נקודות נוספות.</p>
+        <p class="tag">לחץ שוב באוויר לקפיצה כפולה. אחרי 4 התחמקויות רצופות לחץ Shift להאטה. כל שלוש התחמקויות ברצף שוות 30 נקודות נוספות.</p>
         <button class="btn" id="go">יוצאים לדרך!</button>
 <div class="actions"><button class="mapLink">מפת השלבים</button><button class="mapLink" id="infinite">∞ ריצה אינסופית</button></div>
-<div id="medals"></div><div id="suits"></div>
+<button id="daily"><span><b>אתגר יומי</b><small id="journey"></small></span><strong id="todayBest"></strong></button><div id="medals"></div><div id="suits"></div>
 <p class="keys">כל משימה מעניקה 50 נקודות. המספר על כל צבע מציין כמה משימות שונות נדרשות לפתיחתו.</p>
 <details><summary style="cursor:pointer;margin:10px">איך משחקים?</summary><div class="rules">
           <div class="rule"><canvas class="ico" data-k="d"></canvas><b>סופגנייה</b><span>קופצים מעליה</span><em class="chip bad"><bdi dir="ltr">+5</bdi> ק״ג</em></div>
@@ -215,7 +223,7 @@ const fatOf=k=>k<=START_KG
  ? .65+.65*Math.pow(Math.max(0,(k-MIN_KG)/(START_KG-MIN_KG)),1.65)
  : 1.3+1.9*Math.min(1,(k-START_KG)/23);
 const bodyScale=f=>1+.105*(f-1.3);
-const pace=()=>endless?Math.min(690,400+roundNo*22+t*.45):Math.min(625,370+level*33+(START_KG-kg)*1.8);
+const pace=()=>daily?420+stepDay*65:endless?Math.min(690,400+roundNo*22+t*.45):Math.min(625,370+level*33+(START_KG-kg)*1.8);
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 try{best=+localStorage.getItem('bliSufganiaBest')||0}catch(e){}
 
@@ -312,6 +320,33 @@ function hazard(o){
 }
 function obY(o){return o.k==='l'?o.y+Math.sin(t*4+o.b)*(level>=4?9:3):o.y}
 
+let daily=false,dayKey='',dayBest=0,trip=[],stepDay=0,seed=0,slowTime=0,charge=0;
+function dayInfo(date=new Date()){
+ const key=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+ const n=Math.floor(Date.parse(key+'T00:00:00Z')/86400000);
+ return {key,worlds:[n%3,3+(n%2),5+(Math.floor(n/3)%3)],n}
+}
+function readDay(){
+ const info=dayInfo();dayKey=info.key;trip=info.worlds;seed=info.n;stepDay=0;dayBest=0;
+ try{dayBest=Number(localStorage.getItem('daily-'+dayKey))||0}catch{}
+ $('journey').textContent=trip.map(i=>worlds[i][0]).join(' ← ');
+ $('todayBest').textContent=dayBest?'שיא: '+dayBest:'שחק היום'
+}
+function randomDay(){
+ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296
+}
+function slowUI(){
+ const btn=$('slow'),ready=charge===4&&slowTime<=0;
+ btn.classList.toggle('hidden',st!=='play');btn.disabled=!ready;btn.classList.toggle('ready',ready);
+ $('stage').classList.toggle('freeze',slowTime>0&&st==='play');
+ btn.textContent=slowTime>0?'האטה · '+Math.ceil(slowTime)+' ש׳':ready?'הפעל האטה · Shift':'האטה · '+charge+' מתוך 4'
+}
+function slowStart(){
+ if(st!=='play'||charge!==4||slowTime>0)return;
+ slowTime=3;charge=0;tone(610,180,.24);slowUI();$('slow').blur()
+}
+$('slow').addEventListener('click',slowStart);
+$('daily').addEventListener('click',()=>start(false,0,false,true));
 let endless=false,roundNo=0,record=0,skin=0,medals=0,progress=0,done=false;
 const suits=[
  ['לבן',0,'#d8dfe9','#ffffff','#f2f5f9'],
@@ -343,10 +378,10 @@ function wardrobe(){
 }
 function taskUI(){
  const [name,goal]=jobs[level];
- $('task').textContent=endless?'∞ סבב '+(roundNo+1)+' · שיא '+record:done?'✓ משימה הושלמה':name+': '+progress+' מתוך '+goal
+ $('task').textContent=daily?'אתגר יומי · שיא '+dayBest:endless?'∞ סבב '+(roundNo+1)+' · שיא '+record:done?'✓ משימה הושלמה':name+': '+progress+' מתוך '+goal
 }
 function mission(kind){
- if(endless||done)return;
+ if(endless||daily||done)return;
  const [name,goal]=jobs[level];
  if(kind==='פגיעה'&&name==='התחמקויות ברצף')progress=0;
  else if(kind===name||(name==='התחמקויות ברצף'&&kind==='התחמקויות'))progress++;
@@ -359,7 +394,7 @@ function mission(kind){
  taskUI()
 }
 function home(){
- endless=false;roundNo=0;reset();st='menu';avFat=fatShow;avMood=0;
+ daily=false;readDay();endless=false;roundNo=0;reset();st='menu';avFat=fatShow;avMood=0;
  $('go').textContent=saved&&saved.level?'המשך משלב '+(saved.level+1):'יוצאים לדרך!';
  $('infinite').textContent='∞ ריצה אינסופית'+(record?' · שיא '+record:'');
  wardrobe();menuBest();show('pMenu');ovl.scrollTop=0
@@ -421,9 +456,9 @@ function mapBack(){st=backState;show(backPanel);ovl.scrollTop=0;$(backPanel).que
 
 function route(){
  const [name,len]=stages[level],m=clamp((dist-baseDist)/40,0,len);
- const label='שלב '+(level+1)+' · '+name+' · '+Math.floor(m)+' מתוך '+len+' מ׳'+(remain>0?' · '+powers[power]+' '+Math.ceil(remain)+' ש׳':'');
+ const label=(daily?'יומי '+(stepDay+1)+' מתוך 3':'שלב '+(level+1))+' · '+name+' · '+Math.floor(m)+' מתוך '+len+' מ׳'+(remain>0?' · '+powers[power]+' '+Math.ceil(remain)+' ש׳':'');
  if($('levelText').textContent!==label)$('levelText').textContent=label;
- bars.forEach((bar,i)=>bar.style.transform='scaleX('+(i<level?1:i===level?m/len:0)+')');
+ bars.forEach((bar,i)=>{const pos=daily?stepDay:level;bar.parentElement.style.display=daily&&i>2?'none':'';bar.style.transform='scaleX('+(i<pos?1:i===pos?m/len:0)+')'});
 }
 let streak=0,longest=0,ac=null,muted=false;
 try{muted=localStorage.getItem('bliMute')==='1'}catch{}
@@ -451,6 +486,7 @@ function chainUI(){
  $('chain').textContent='רצף: '+streak+' · עוד '+(3-streak%3)+' לבונוס'
 }
 function dodge(){
+ if(slowTime<=0){charge=Math.min(4,charge+1);slowUI()}
  mission("התחמקויות");
  streak++;longest=Math.max(longest,streak);chainUI();
  if(streak%3===0){score+=30;tone(520,1240,.26);bump('scp');sparkle(p.x,p.y-60,['#ffe870','#69ffe1','#fff']);pop(p.x,Math.max(65,p.y-145),'בונוס רצף! 30+','#ffdc62')}
@@ -463,6 +499,10 @@ function checkpoint(){
  baseDist=dist;route();
 }
 function advance(){
+ if(daily){
+  if(stepDay===2){finalScore=total();tone(440,1320,.36);over(true);return}
+  level=trip[++stepDay];obs=[];items=[];spawnT=.55;checkpoint();tone(500,1050);sparkle(p.x,G-100,['#ffda68','#fff']);return
+ }
  if(endless){
  roundNo++;level=roundNo%8;obs=[];items=[];spawnT=.5;checkpoint();tone(480,960);sparkle(p.x,G-90,['#fff','#44fdee']);return
  }
@@ -472,6 +512,7 @@ function advance(){
  sparkle(p.x,G-110,['#ffda68','#fff','#60e1fd']);bump('levelText');
 }
 function reset(){
+ slowTime=charge=0;
   streak=longest=0;dist=0;level=0;baseDist=0;parts=[];flash=shake=landSq=0;
   p={jumps:0,x:120,y:G,vy:0,run:0,duck:false};obs=[];items=[];fx=[];
   spd=300;score=0;kg=START_KG;inv=0;spawnT=1;t=0;eaten=0;collected=0;mood=0;moodT=0;
@@ -495,14 +536,14 @@ function jump(){
  else{mission("קפיצות כפולות");p.vy=-Math.min(640,Math.sqrt(4600*Math.max(0,p.y-140)));tone(400,850);sparkle(p.x,p.y,['#77edff','#fff','#ffd766'])}
 }
 function spawn(){
- seq++;
+ const rng=daily?randomDay:R;seq++;
  if(seq%8===3){items.push({x:W+40,y:G-42,r:23,k:'bonus',type:(level+Math.floor(seq/8))%3});spawnT=1;return}
-  const r=R();
+  const r=rng();
   if(r<(.51+level*.009))obs.push({k:'d',x:W+40,y:G-34,w:50,h:34});
-  else if(r<(.74+level*.014)&&level>0)obs.push({k:'l',x:W+40,y:G-98,w:58,h:30,b:R()*6,jag:latkeJag()});
-  else items.push({k:R()<.5?'s':'f',x:W+40,y:R()<.5?G-170:G-42,r:20});
-  if(R()<.3&&obs.every(o=>o.x<W))items.push({k:R()<.5?'s':'f',x:W+190,y:G-170,r:20});
-  spawnT=1.09-level*.037+R()*.32;
+  else if(r<(.74+level*.014)&&level>0)obs.push({k:'l',x:W+40,y:G-98,w:58,h:30,b:rng()*6,jag:latkeJag()});
+  else items.push({k:rng()<.5?'s':'f',x:W+40,y:rng()<.5?G-170:G-42,r:20});
+  if(rng()<.3&&(daily?r>=.86:obs.every(o=>o.x<W)))items.push({k:rng()<.5?'s':'f',x:W+190,y:G-170,r:20});
+  spawnT=1.09-level*.037+rng()*.32;
 }
 
 /* ---------- חלקיקים ---------- */
@@ -541,7 +582,7 @@ function upd(dt){
   if(inv<=0)for(const o of obs){
     const oy2=obY(o);
     if(!o.hit&&Rr>o.x+6&&L<o.x+o.w-6&&B>oy2+4&&T<oy2+o.h-2){
-      o.hit=1;tone(195,70,.2);if(power===0&&remain>0){remain=0;inv=.6;sparkle(p.x,p.y-40,['#8affff','#fff']);break}mission("פגיעה");streak=0;chainUI();kg+=5;inv=.58;shake=.32;flash=1;eaten++;mood=-1;moodT=.9;
+      o.hit=1;tone(195,70,.2);if(power===0&&remain>0){remain=0;inv=.6;sparkle(p.x,p.y-40,['#8affff','#fff']);break}mission("פגיעה");streak=0;if(charge<4)charge=0;slowUI();chainUI();kg+=5;inv=.58;shake=.32;flash=1;eaten++;mood=-1;moodT=.9;
       crumbs(o.x+o.w/2,oy2+o.h/2,o.k==='d'?['#d98b3a','#fff8ea','#d62839','#f2b866']:['#e0a83e','#b5762a','#f6d27a']);
       pop(p.x+10,p.y-140,'פגיעה!','#ff6b81',['+','5']);hud();bump('wt');
       if(kg>=MAX_KG)return end();break;
@@ -1052,40 +1093,46 @@ function drawIcons(){
 /* ---------- זרימת משחק ---------- */
 const ovl=$('ovl');
 function show(panel){
+ slowUI();
   for(const id of['pMenu','pOver','pPause','pMap'])$(id).classList.toggle('hidden',id!==panel);
   ovl.classList.remove('hidden');
   const c=ovl.querySelector('.card');c.style.animation='none';void c.offsetWidth;c.style.animation='';
   $('hud').classList.toggle('hidden',panel==='pMenu'||panel==='pMap');
 }
-function start(retry=false,from=0,infinity=false){
+function start(retry=false,from=0,infinity=false,isDaily=false){
+ daily=isDaily;if(daily){readDay();from=trip[0]}
  endless=infinity;roundNo=0;
  $('resultStars').classList.add('hidden');
  openAudio();const pt=savePoint;reset();
  if(retry===true&&pt){({level,dist,score,kg,t,eaten,collected}=pt);streak=Number.isSafeInteger(pt.streak)?pt.streak:0;longest=Number.isSafeInteger(pt.longest)?pt.longest:streak;fatShow=fatOf(kg);hud();checkpoint()}
  else if(from){level=from;checkpoint()}
- if(!endless)writeSave(savePoint);
- $('bd').classList.remove('on');st='play';ovl.classList.add('hidden');$('hud').classList.remove('hidden');$('sc').textContent=total();last=performance.now()}
+ if(!endless&&!daily)writeSave(savePoint);
+ $('bd').classList.remove('on');st='play';slowUI();ovl.classList.add('hidden');$('hud').classList.remove('hidden');$('sc').textContent=total();last=performance.now()}
 function pause(){if(st!=='play')return;st='pause';show('pPause');avFat=fatShow;avMood=0}
-function resume(){if(st!=='pause')return;st='play';ovl.classList.add('hidden');last=performance.now()}
-function end(){finalScore=total();fatShow=fatOf(kg);st='dying';dieT=1.2;shake=.55;flash=1;duckHold=false;$('bd').classList.remove('on')}
+function resume(){if(st!=='pause')return;st='play';slowUI();ovl.classList.add('hidden');last=performance.now()}
+function end(){finalScore=total();fatShow=fatOf(kg);st='dying';slowUI();dieT=1.2;shake=.55;flash=1;duckHold=false;$('bd').classList.remove('on')}
 function over(won=false){
-  st='over';const s=finalScore,rec=s>(endless?record:best)&&s>0;
+  st='over';const s=finalScore,rec=s>(daily?dayBest:endless?record:best)&&s>0;
   $('finishTitle').textContent=won?'הגעת לקו הסיום!':'הריצה הסתיימה';
   $('overMsg').textContent=won?'סיימת את המסלול! '+ratings.reduce((a,b)=>a+b,0)+' מתוך 24 כוכבים':'שלב '+(level+1)+' · '+stages[level][0]+' — הגעת למגבלת המשחק.';
   $('retry').classList.toggle('hidden',won||level===0);
   $('retry').textContent='נסה שוב משלב '+(level+1);
-  if(endless){
+  if(daily){
+ $('retry').classList.add('hidden');
+ $('overMsg').textContent=won?'סיימת את האתגר היומי!':'אתגר יומי · מסלול '+(stepDay+1)+' מתוך 3';
+ if(rec){dayBest=s;try{localStorage.setItem('daily-'+dayKey,s)}catch{}}
+ }else if(endless){
  $('overMsg').textContent='ריצה אינסופית · סבב '+(roundNo+1);
  $('retry').classList.add('hidden');
  if(rec){record=s;try{localStorage.setItem('bliInfinity',s)}catch{}}
  }else if(rec){best=s;try{localStorage.setItem('bliSufganiaBest',best)}catch(e){}}
-  $('oScore').textContent=s;$('oBest').textContent=endless?record:best;$('oDist').textContent=Math.floor(dist/40);
+  $('oScore').textContent=s;$('oBest').textContent=daily?dayBest:endless?record:best;$('oDist').textContent=Math.floor(dist/40);
   $('runBest').textContent='רצף ההתחמקויות הטוב בריצה: '+longest;
   $('oGot').textContent=collected;$('oAte').textContent=eaten;$('oTime').textContent=Math.floor(t);
   $('recW').innerHTML=rec?'<span class="rec">שיא חדש! 🏆</span>':'';
   avFat=fatOf(kg);avMood=won?1:-2;show('pOver');
   if(rec||won)confetti();
-  $(endless||won||level===0?'again':'retry').focus({preventScroll:true});
+  $(daily||endless||won||level===0?'again':'retry').focus({preventScroll:true});
 }
 function menuBest(){$('bestM').innerHTML=best?'השיא שלך: <b>'+best+'</b>':''}
 
@@ -1093,7 +1140,11 @@ let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;tt+=dt;
   shake=Math.max(0,shake-dt);flash=Math.max(0,flash-dt*2.2);landSq=Math.max(0,landSq-dt*1.8);
-  if(st==='play')upd(dt);
+  if(st==='play'){
+ const old=slowTime;slowTime=Math.max(0,slowTime-dt);
+ if(Math.ceil(old)!==Math.ceil(slowTime))slowUI();
+ upd(old>0?dt*.48:dt);
+ }
   else if(st==='dying'){dieT-=dt;t+=0;spd=Math.max(0,spd-spd*dt*4);dist+=spd*dt;moveWorld(dt);
     for(const f of fx){f.y-=42*dt;f.a-=dt*1.1;f.age+=dt}fx=fx.filter(f=>f.a>0);if(dieT<=0)over()}
   else if(st==='menu'){dist+=150*dt;if(p)p.run+=dt*150/38}
@@ -1110,7 +1161,7 @@ $('go').addEventListener('click',continueSaved);
 ['pMenu','pOver','pPause'].forEach(id=>$(id).querySelector('.mapLink').addEventListener('click',mapOpen));
 $('mapBack').addEventListener('click',mapBack);
 $('retry').addEventListener('click',()=>start(true));
-$('again').addEventListener('click',()=>start(false,0,endless));
+$('again').addEventListener('click',()=>start(false,0,endless,daily));
 $('infinite').addEventListener('click',()=>start(false,0,true));
 document.querySelectorAll('.homeBtn').forEach(btn=>btn.addEventListener('click',home));
 $('cont').addEventListener('click',resume);
@@ -1121,12 +1172,13 @@ for(const ev of['pointerup','pointerleave','pointercancel'])bj.addEventListener(
 bd.addEventListener('pointerdown',e=>{e.preventDefault();bd.classList.add('on');duckHold=true});
 for(const ev of['pointerup','pointerleave','pointercancel'])bd.addEventListener(ev,()=>{bd.classList.remove('on');duckHold=false});
 addEventListener('keydown',e=>{
+  if(e.key==='Shift'&&!e.repeat)slowStart();
   if(st==='map'){if(e.code==='Escape'){e.preventDefault();mapBack()}return}
   if(e.code==='Space'&&st!=='play'&&document.activeElement?.tagName==='BUTTON')return;
   if(['ArrowUp','Space','KeyW','Enter'].includes(e.code)){
     if(e.code==='Enter'&&document.activeElement&&document.activeElement.tagName==='BUTTON')return;
     e.preventDefault();if(e.repeat)return;
-    if(st==='menu')continueSaved();else if(st==='over')start(!$('retry').classList.contains('hidden'),0,endless);else if(st==='pause')resume();else jump();
+    if(st==='menu')continueSaved();else if(st==='over')start(!$('retry').classList.contains('hidden'),0,endless,daily);else if(st==='pause')resume();else jump();
   }
   if(['ArrowDown','KeyS'].includes(e.code)){e.preventDefault();duckHold=true}
   if(['KeyP','Escape'].includes(e.code)){st==='play'?pause():resume()}
