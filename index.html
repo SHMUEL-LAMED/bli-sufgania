@@ -116,6 +116,16 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
 #sound{font-size:18px}
 @media(max-width:460px){.grp{gap:4px}.hud{padding-inline:6px;gap:4px}.pill{padding-inline:8px}.ib{padding:0;width:37px;height:40px}.gauge{width:36px}.sc{font-size:16px}.wt{font-size:16px}}
 @media(max-width:345px){.gauge{display:none}.sc svg{display:none}}
+#suits,.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#suits button{width:34px;height:34px;border-radius:50%;border:2px solid #ffffff77;color:#111538;font-weight:900;cursor:pointer}
+#suits button[aria-pressed=true]{outline:2px solid #ffda66;outline-offset:2px}
+#suits button:disabled{filter:saturate(.45);opacity:.68;cursor:default}
+#medals,#task{display:block;color:#ffdd83;font-weight:700;font-size:13px}
+#medals{margin:12px 0 8px}
+.actions .mapLink{margin:12px 0 0;padding:10px 14px}
+#infinite{background:linear-gradient(120deg,#164d6d,#244490);border-color:#71dfff}
+#route{max-width:94vw}
+@media(max-height:500px){#task,#chain{display:inline;font-size:11px;margin-inline:4px}}
 </style>
 </head>
 <body>
@@ -124,7 +134,7 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
   <canvas id="cv" aria-label="מסך המשחק"></canvas>
 
   <div class="hud hidden" id="hud">
-    <div id="route"><span id="levelText"></span><div id="track"></div><span id="chain"></span><span id="resultStars" class="hidden" role="status"></span></div><div class="pill wt" id="wt" title="ב־130 ק״ג נפסלים">
+    <div id="route"><span id="levelText"></span><div id="track"></div><span id="chain"></span><span id="task"></span><span id="resultStars" class="hidden" role="status"></span></div><div class="pill wt" id="wt" title="ב־130 ק״ג נפסלים">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5a3.5 3.5 0 1 1 7 0" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="4.5" y="8" width="15" height="13" rx="5.5" fill="currentColor"/></svg>
       <b id="kg">104</b><span class="u">ק״ג</span>
       <div class="gauge"><i id="gfill"></i></div>
@@ -147,7 +157,11 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
 </section><section id="pMenu">
         <h2>ריצה בלי סופגנייה</h2>
         <p class="tag">לחץ שוב באוויר לקפיצה כפולה. כל שלוש התחמקויות ברצף שוות 30 נקודות נוספות.</p>
-        <div class="rules">
+        <button class="btn" id="go">יוצאים לדרך!</button>
+<div class="actions"><button class="mapLink">מפת השלבים</button><button class="mapLink" id="infinite">∞ ריצה אינסופית</button></div>
+<div id="medals"></div><div id="suits"></div>
+<p class="keys">כל משימה מעניקה 50 נקודות. המספר על כל צבע מציין כמה משימות שונות נדרשות לפתיחתו.</p>
+<details><summary style="cursor:pointer;margin:10px">איך משחקים?</summary><div class="rules">
           <div class="rule"><canvas class="ico" data-k="d"></canvas><b>סופגנייה</b><span>קופצים מעליה</span><em class="chip bad"><bdi dir="ltr">+5</bdi> ק״ג</em></div>
           <div class="rule"><canvas class="ico" data-k="l"></canvas><b>לביבה מעופפת</b><span>מתכופפים מתחתיה</span><em class="chip bad"><bdi dir="ltr">+5</bdi> ק״ג</em></div>
           <div class="rule"><canvas class="ico" data-k="s"></canvas><b>סלט</b><span>אוספים</span><em class="chip good"><bdi dir="ltr">−2</bdi> ק״ג · <bdi dir="ltr">+10</bdi></em></div>
@@ -155,7 +169,7 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
         </div>
         <div class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span>ירוק לאיסוף, אדום למכשולים. בזהב: ◆ מגן לפגיעה אחת, U מגנט, ×2 ניקוד לאיסוף. ב־130 ק״ג הריצה מסתיימת.</span></div>
         <p class="keys"><span class="kb"><kbd>↑</kbd> או <kbd>רווח</kbd> קפיצה &nbsp;·&nbsp; <kbd>↓</kbd> התכופפות &nbsp;·&nbsp; <kbd>P</kbd> הפסקה</span><span class="tc">הכפתורים למטה, או הקשה לקפיצה והחלקה למטה להתכופפות</span></p>
-        <button class="btn" id="go">יוצאים לדרך!</button><button class="mapLink">מפת השלבים</button>
+        </details>
         <div class="best" id="bestM"></div>
       </section>
 
@@ -171,14 +185,14 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
           <div class="stat"><b id="oAte">0</b><span>פגיעות</span></div>
           <div class="stat"><b id="oTime">0</b><span>שניות בריצה</span></div>
         </div>
-        <button class="btn hidden" id="retry">נסה שוב</button><button class="btn" id="again">התחל מחדש</button><button class="mapLink">מפת השלבים</button>
+        <button class="btn hidden" id="retry">נסה שוב</button><button class="btn" id="again">התחל מחדש</button><div class="actions"><button class="mapLink">מפת השלבים</button><button class="mapLink homeBtn">תפריט ראשי</button></div>
       </section>
 
       <section id="pPause" class="hidden">
         <h2>הפסקה קצרה</h2>
         <p class="sub">אסוף פריטים ירוקים ובונוסים מוזהבים. כל בונוס מחליף את הקודם.</p>
         <div style="height:18px"></div>
-        <button class="btn" id="cont">ממשיכים</button><button class="mapLink">מפת השלבים</button>
+        <button class="btn" id="cont">ממשיכים</button><div class="actions"><button class="mapLink">מפת השלבים</button><button class="mapLink homeBtn">תפריט ראשי</button></div>
       </section>
     </div>
   </div>
@@ -201,7 +215,7 @@ const fatOf=k=>k<=START_KG
  ? .65+.65*Math.pow(Math.max(0,(k-MIN_KG)/(START_KG-MIN_KG)),1.65)
  : 1.3+1.9*Math.min(1,(k-START_KG)/23);
 const bodyScale=f=>1+.105*(f-1.3);
-const pace=()=>Math.min(625,370+level*33+(START_KG-kg)*1.8);
+const pace=()=>endless?Math.min(690,400+roundNo*22+t*.45):Math.min(625,370+level*33+(START_KG-kg)*1.8);
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 try{best=+localStorage.getItem('bliSufganiaBest')||0}catch(e){}
 
@@ -298,6 +312,59 @@ function hazard(o){
 }
 function obY(o){return o.k==='l'?o.y+Math.sin(t*4+o.b)*(level>=4?9:3):o.y}
 
+let endless=false,roundNo=0,record=0,skin=0,medals=0,progress=0,done=false;
+const suits=[
+ ['לבן',0,'#d8dfe9','#ffffff','#f2f5f9'],
+ ['תכלת',1,'#2982bb','#9ff4ff','#51bfff'],
+ ['אמרלד',3,'#167766','#7dffd5','#2bb895'],
+ ['סגול',5,'#6533ab','#d2acff','#9953ea'],
+ ['זהב',8,'#c66d12','#fff5a7','#ffba28']
+];
+const jobs=[['התחמקויות',3],['קפיצות כפולות',2],['בונוסים',1],['התחמקויות ברצף',4],['קפיצות כפולות',4],['התחמקויות',7],['בונוסים',2],['התחמקויות ברצף',8]];
+const countMedals=()=>medals.toString(2).split('1').length-1;
+try{
+ record=Math.max(0,+localStorage.getItem('bliInfinity')||0);
+ medals=Number(localStorage.getItem('bliMedals'))&255;
+ const n=Number(localStorage.getItem('bliSuit'));
+ if(suits[n]&&suits[n][1]<=countMedals())skin=n;
+}catch{}
+function wardrobe(){
+ const row=$('suits');row.replaceChildren();
+ $('medals').textContent='משימות: '+countMedals()+' מתוך 8 · חולצה: '+suits[skin][0];
+ suits.forEach(([name,need,dark,light],i)=>{
+ const btn=document.createElement('button');btn.disabled=need>countMedals();
+ btn.style.background='linear-gradient(145deg,'+light+','+dark+')';
+ btn.textContent=btn.disabled?need:i===skin?'✓':'';
+ btn.title=btn.disabled?name+' · נפתח אחרי '+need+' משימות':name;
+ btn.setAttribute('aria-label',btn.title);btn.setAttribute('aria-pressed',String(i===skin));
+ btn.onclick=()=>{skin=i;try{localStorage.setItem('bliSuit',i)}catch{}wardrobe();row.children[i].focus()};
+ row.append(btn)
+ })
+}
+function taskUI(){
+ const [name,goal]=jobs[level];
+ $('task').textContent=endless?'∞ סבב '+(roundNo+1)+' · שיא '+record:done?'✓ משימה הושלמה':name+': '+progress+' מתוך '+goal
+}
+function mission(kind){
+ if(endless||done)return;
+ const [name,goal]=jobs[level];
+ if(kind==='פגיעה'&&name==='התחמקויות ברצף')progress=0;
+ else if(kind===name||(name==='התחמקויות ברצף'&&kind==='התחמקויות'))progress++;
+ else return;
+ if(progress>=goal){
+ done=true;score+=50;medals|=1<<level;
+ try{localStorage.setItem('bliMedals',medals)}catch{}
+ pop(p.x,Math.max(80,p.y-190),'משימה! 50+','#ffe072');sparkle(p.x,p.y-80,['#ffd044','#fff']);tone(670,1420,.32);
+ }
+ taskUI()
+}
+function home(){
+ endless=false;roundNo=0;reset();st='menu';avFat=fatShow;avMood=0;
+ $('go').textContent=saved&&saved.level?'המשך משלב '+(saved.level+1):'יוצאים לדרך!';
+ $('infinite').textContent='∞ ריצה אינסופית'+(record?' · שיא '+record:'');
+ wardrobe();menuBest();show('pMenu');ovl.scrollTop=0
+}
+
 const stages=worlds.map(([name],i)=>[name,100+i*20]);
 let level=0,baseDist=0,savePoint=null;
 const bars=stages.map(()=>{const i=document.createElement('i'),b=document.createElement('b');i.append(b);$('track').append(i);return b});
@@ -344,7 +411,9 @@ function mapOpen(){
  const title=document.createElement('b'),info=document.createElement('span');
  title.textContent=(i+1)+' · '+name;
  info.textContent=el.disabled?'נעול':len+' מ׳  '+'★'.repeat(ratings[i])+'☆'.repeat(3-ratings[i]);
- el.append(title,info);el.addEventListener('click',()=>choose(i));grid.append(el);
+ el.append(title,info);
+ if(!el.disabled){const goal=document.createElement('small');goal.style.cssText='display:block;padding:0 2px 7px';goal.textContent=(medals&(1<<i)?'✓ ':'')+jobs[i][0]+' · '+jobs[i][1];el.append(goal)}
+ el.addEventListener('click',()=>choose(i));grid.append(el);
  });
  show('pMap');ovl.scrollTop=0;$('places').firstElementChild.focus({preventScroll:true});
 }
@@ -382,16 +451,21 @@ function chainUI(){
  $('chain').textContent='רצף: '+streak+' · עוד '+(3-streak%3)+' לבונוס'
 }
 function dodge(){
+ mission("התחמקויות");
  streak++;longest=Math.max(longest,streak);chainUI();
  if(streak%3===0){score+=30;tone(520,1240,.26);bump('scp');sparkle(p.x,p.y-60,['#ffe870','#69ffe1','#fff']);pop(p.x,Math.max(65,p.y-145),'בונוס רצף! 30+','#ffdc62')}
 }
 function checkpoint(){
+ progress=0;done=false;taskUI();
  chainUI();
  remain=seq=0;power=-1;
  savePoint={level,dist,score,kg,t,eaten,collected,streak,longest};
  baseDist=dist;route();
 }
 function advance(){
+ if(endless){
+ roundNo++;level=roundNo%8;obs=[];items=[];spawnT=.5;checkpoint();tone(480,960);sparkle(p.x,G-90,['#fff','#44fdee']);return
+ }
  award();tone(440,1320,.36);
  if(level===7){writeSave(null);finalScore=total();over(true);return}
  level++;obs=[];items=[];spawnT=.55;kg=kg>START_KG?Math.max(START_KG,kg-3):kg;hud();checkpoint();writeSave(savePoint);
@@ -418,7 +492,7 @@ function jump(){
   if(p.jumps>=2||duckHold)return;
  duckT=0;p.duck=false;landSq=0;
  if(p.jumps++===0){p.vy=-(715+(MAX_KG-kg)*3);dust(p.x,G,7,1);tone(210,485)}
- else{p.vy=-Math.min(640,Math.sqrt(4600*Math.max(0,p.y-140)));tone(400,850);sparkle(p.x,p.y,['#77edff','#fff','#ffd766'])}
+ else{mission("קפיצות כפולות");p.vy=-Math.min(640,Math.sqrt(4600*Math.max(0,p.y-140)));tone(400,850);sparkle(p.x,p.y,['#77edff','#fff','#ffd766'])}
 }
 function spawn(){
  seq++;
@@ -467,7 +541,7 @@ function upd(dt){
   if(inv<=0)for(const o of obs){
     const oy2=obY(o);
     if(!o.hit&&Rr>o.x+6&&L<o.x+o.w-6&&B>oy2+4&&T<oy2+o.h-2){
-      o.hit=1;tone(195,70,.2);if(power===0&&remain>0){remain=0;inv=.6;sparkle(p.x,p.y-40,['#8affff','#fff']);break}streak=0;chainUI();kg+=5;inv=.58;shake=.32;flash=1;eaten++;mood=-1;moodT=.9;
+      o.hit=1;tone(195,70,.2);if(power===0&&remain>0){remain=0;inv=.6;sparkle(p.x,p.y-40,['#8affff','#fff']);break}mission("פגיעה");streak=0;chainUI();kg+=5;inv=.58;shake=.32;flash=1;eaten++;mood=-1;moodT=.9;
       crumbs(o.x+o.w/2,oy2+o.h/2,o.k==='d'?['#d98b3a','#fff8ea','#d62839','#f2b866']:['#e0a83e','#b5762a','#f6d27a']);
       pop(p.x+10,p.y-140,'פגיעה!','#ff6b81',['+','5']);hud();bump('wt');
       if(kg>=MAX_KG)return end();break;
@@ -477,7 +551,7 @@ function upd(dt){
   for(const i of items){
     if(power===1&&remain>0&&i.k!=='bonus'&&Math.abs(i.x-p.x)<175){i.y+=(p.y-38-i.y)*Math.min(1,dt*18)}
     if(!i.got&&Math.abs(i.x-p.x)<i.r+hw&&i.y>T-i.r&&i.y<B+i.r){
-      i.got=1;tone(740,i.k==='bonus'?1480:995);if(i.k==='bonus'){power=i.type;remain=power===0?8:5;sparkle(i.x,i.y,['#ffcf4a','#fff']);pop(p.x,p.y-110,powers[power],'#ffdf70');continue}
+      i.got=1;tone(740,i.k==='bonus'?1480:995);if(i.k==='bonus'){mission('בונוסים');power=i.type;remain=power===0?8:5;sparkle(i.x,i.y,['#ffcf4a','#fff']);pop(p.x,p.y-110,powers[power],'#ffdf70');continue}
       score+=power===2&&remain>0?20:10;collected++;kg=Math.max(MIN_KG,kg-2);mood=1;moodT=.6;
       sparkle(i.x,i.y,i.k==='s'?['#7CFC9A','#3ddc97','#fff59d']:['#7fdcff','#5aa9ff','#ffffff']);
       pop(i.x,i.y-26,'','#7CFC9A',['−','2']);hud();bump('scp');
@@ -716,7 +790,7 @@ function drawP(){
     const sx2=side*(bw-3.5),sy2=-77,ang=air?(side>0?2.35:-2.1):-side*ph*1.05;
     const exx=sx2+Math.sin(ang)*15,eyy=sy2+Math.cos(ang)*15,fa=ang+(air?.35:1.25),hx=exx+Math.sin(fa)*13,hy=eyy+Math.cos(fa)*13;
     cx.strokeStyle=side>0?'#bcc5d2':'#a9b2c0';cx.lineWidth=11*limb;cx.beginPath();cx.moveTo(sx2,sy2);cx.lineTo(exx,eyy);cx.lineTo(hx,hy);cx.stroke();
-    cx.strokeStyle=side>0?'#fdfdff':'#dfe4ec';cx.lineWidth=8.6*limb;cx.stroke();
+    cx.strokeStyle=suits[skin][side>0?3:4];cx.lineWidth=8.6*limb;cx.stroke();
     cx.fillStyle=side>0?SK:SK2;circ(hx+Math.sin(fa)*2,hy+Math.cos(fa)*2,4.4*limb);
   };
   const leg=(hx,an,back)=>{
@@ -733,13 +807,13 @@ function drawP(){
   cx.fillStyle='#14141a';rrPath(-bw*.95,-44,bw*1.9,11,4);cx.fill();
   neck(-80);
   /* חולצה לבנה */
-  cx.fillStyle=lin(-bw,0,bw+bel,0,['#d8dfe9','#ffffff','#f2f5f9']);
+  cx.fillStyle=lin(-bw,0,bw+bel,0,suits[skin].slice(2));
   cx.beginPath();cx.moveTo(-bw+3,-82);cx.quadraticCurveTo(0,-86,bw-3,-82);
   cx.bezierCurveTo(bw+2,-78,bw+bel+2,-66,bw+bel,-54);cx.bezierCurveTo(bw+bel-1,-45,bw*.7,-40,bw*.3,-40);
   cx.lineTo(-bw+1,-40);cx.bezierCurveTo(-bw-2,-52,-bw-1,-70,-bw+3,-82);cx.closePath();cx.fill();
   cx.strokeStyle='#b4bdcb';cx.lineWidth=1.1;cx.stroke();
   cx.fillStyle='#16161c';rrPath(-bw,-41.5,bw*1.35,5.5,2);cx.fill();cx.fillStyle='#c9a54a';cx.fillRect(bw*.05,-41,3,4.5);
-  cx.fillStyle=lin(0,-62,0,-34,['#ffffff','#e3e8f0']);ell(bw*.5+bel*.45,-48,bw*.55+bel*.62,6.5+bel*.46);
+  cx.fillStyle=lin(0,-62,0,-34,suits[skin].slice(3));ell(bw*.5+bel*.45,-48,bw*.55+bel*.62,6.5+bel*.46);
   cx.strokeStyle='rgba(150,160,180,.45)';cx.lineWidth=.9;cx.beginPath();cx.ellipse(bw*.5+bel*.45,-48,bw*.55+bel*.62,6.5+bel*.46,0,.1,Math.PI-.25);cx.stroke();
   cx.strokeStyle='rgba(165,175,195,.5)';cx.lineWidth=.8;
   cx.beginPath();cx.moveTo(-bw*.6,-74);cx.quadraticCurveTo(-bw*.4,-62,-bw*.55,-50);cx.stroke();
@@ -763,7 +837,7 @@ function drawP(){
 }
 function bust(f){
   const w=14+16*f;
-  cx.fillStyle=lin(-w,0,w,0,['#c9d1dd','#ffffff','#e4e9f0']);
+  cx.fillStyle=lin(-w,0,w,0,suits[skin].slice(2));
   cx.beginPath();cx.moveTo(-w,50);cx.bezierCurveTo(-w,10,-w*.55,-1,-9,-3);cx.lineTo(9,-3);cx.bezierCurveTo(w*.55,-1,w,10,w,50);cx.closePath();cx.fill();
   cx.strokeStyle='rgba(150,160,180,.6)';cx.lineWidth=.8;
   cx.beginPath();cx.moveTo(-w*.7,14);cx.quadraticCurveTo(-w*.45,26,-w*.55,44);cx.stroke();
@@ -983,30 +1057,35 @@ function show(panel){
   const c=ovl.querySelector('.card');c.style.animation='none';void c.offsetWidth;c.style.animation='';
   $('hud').classList.toggle('hidden',panel==='pMenu'||panel==='pMap');
 }
-function start(retry=false,from=0){
+function start(retry=false,from=0,infinity=false){
+ endless=infinity;roundNo=0;
  $('resultStars').classList.add('hidden');
  openAudio();const pt=savePoint;reset();
  if(retry===true&&pt){({level,dist,score,kg,t,eaten,collected}=pt);streak=Number.isSafeInteger(pt.streak)?pt.streak:0;longest=Number.isSafeInteger(pt.longest)?pt.longest:streak;fatShow=fatOf(kg);hud();checkpoint()}
  else if(from){level=from;checkpoint()}
- writeSave(savePoint);
+ if(!endless)writeSave(savePoint);
  $('bd').classList.remove('on');st='play';ovl.classList.add('hidden');$('hud').classList.remove('hidden');$('sc').textContent=total();last=performance.now()}
 function pause(){if(st!=='play')return;st='pause';show('pPause');avFat=fatShow;avMood=0}
 function resume(){if(st!=='pause')return;st='play';ovl.classList.add('hidden');last=performance.now()}
 function end(){finalScore=total();fatShow=fatOf(kg);st='dying';dieT=1.2;shake=.55;flash=1;duckHold=false;$('bd').classList.remove('on')}
 function over(won=false){
-  st='over';const s=finalScore,rec=s>best&&s>0;
+  st='over';const s=finalScore,rec=s>(endless?record:best)&&s>0;
   $('finishTitle').textContent=won?'הגעת לקו הסיום!':'הריצה הסתיימה';
   $('overMsg').textContent=won?'סיימת את המסלול! '+ratings.reduce((a,b)=>a+b,0)+' מתוך 24 כוכבים':'שלב '+(level+1)+' · '+stages[level][0]+' — הגעת למגבלת המשחק.';
   $('retry').classList.toggle('hidden',won||level===0);
   $('retry').textContent='נסה שוב משלב '+(level+1);
-  if(rec){best=s;try{localStorage.setItem('bliSufganiaBest',best)}catch(e){}}
-  $('oScore').textContent=s;$('oBest').textContent=best;$('oDist').textContent=Math.floor(dist/40);
+  if(endless){
+ $('overMsg').textContent='ריצה אינסופית · סבב '+(roundNo+1);
+ $('retry').classList.add('hidden');
+ if(rec){record=s;try{localStorage.setItem('bliInfinity',s)}catch{}}
+ }else if(rec){best=s;try{localStorage.setItem('bliSufganiaBest',best)}catch(e){}}
+  $('oScore').textContent=s;$('oBest').textContent=endless?record:best;$('oDist').textContent=Math.floor(dist/40);
   $('runBest').textContent='רצף ההתחמקויות הטוב בריצה: '+longest;
   $('oGot').textContent=collected;$('oAte').textContent=eaten;$('oTime').textContent=Math.floor(t);
   $('recW').innerHTML=rec?'<span class="rec">שיא חדש! 🏆</span>':'';
   avFat=fatOf(kg);avMood=won?1:-2;show('pOver');
   if(rec||won)confetti();
-  $(won||level===0?'again':'retry').focus({preventScroll:true});
+  $(endless||won||level===0?'again':'retry').focus({preventScroll:true});
 }
 function menuBest(){$('bestM').innerHTML=best?'השיא שלך: <b>'+best+'</b>':''}
 
@@ -1021,7 +1100,7 @@ function loop(now){
   updParts(dt);
   draw();
   if(!ovl.classList.contains('hidden'))drawAvatar();
-  if(st==='menu')drawIcons();
+  if(st==='menu'&&document.querySelector('details').open)drawIcons();
   requestAnimationFrame(loop);
 }
 
@@ -1031,7 +1110,9 @@ $('go').addEventListener('click',continueSaved);
 ['pMenu','pOver','pPause'].forEach(id=>$(id).querySelector('.mapLink').addEventListener('click',mapOpen));
 $('mapBack').addEventListener('click',mapBack);
 $('retry').addEventListener('click',()=>start(true));
-$('again').addEventListener('click',start);
+$('again').addEventListener('click',()=>start(false,0,endless));
+$('infinite').addEventListener('click',()=>start(false,0,true));
+document.querySelectorAll('.homeBtn').forEach(btn=>btn.addEventListener('click',home));
 $('cont').addEventListener('click',resume);
 $('pz').addEventListener('click',()=>st==='play'?pause():resume());
 const bj=$('bj'),bd=$('bd');
@@ -1045,7 +1126,7 @@ addEventListener('keydown',e=>{
   if(['ArrowUp','Space','KeyW','Enter'].includes(e.code)){
     if(e.code==='Enter'&&document.activeElement&&document.activeElement.tagName==='BUTTON')return;
     e.preventDefault();if(e.repeat)return;
-    if(st==='menu')continueSaved();else if(st==='over')start(!$('retry').classList.contains('hidden'));else if(st==='pause')resume();else jump();
+    if(st==='menu')continueSaved();else if(st==='over')start(!$('retry').classList.contains('hidden'),0,endless);else if(st==='pause')resume();else jump();
   }
   if(['ArrowDown','KeyS'].includes(e.code)){e.preventDefault();duckHold=true}
   if(['KeyP','Escape'].includes(e.code)){st==='play'?pause():resume()}
@@ -1058,7 +1139,7 @@ cv.addEventListener('pointerup',()=>{if(py0!==null&&!pUsed)jump();py0=null});
 cv.addEventListener('pointercancel',()=>{py0=null});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
-reset();st='menu';avFat=fatOf(START_KG);avMood=0;menuBest();show('pMenu');
+home();
 requestAnimationFrame(loop);
 }
 </script>
