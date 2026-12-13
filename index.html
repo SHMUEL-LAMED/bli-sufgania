@@ -100,6 +100,18 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
 #retry{margin:0 auto 10px}
 @media(max-width:850px){#route{top:calc(62px + env(safe-area-inset-top))}}
 @media(max-height:470px){#route{padding:3px 8px;font-size:12px;top:54px}}
+#places{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.place,.mapLink{background:#191b49;border:1px solid #ffffff40;border-radius:15px;color:white;cursor:pointer;font:inherit;overflow:hidden;padding:0}
+.place canvas{width:100%;display:block}
+.place b,.place span{display:block;font-size:13px;margin:6px 0}
+.place span,#sumStars,#resultStars{color:#ffda69;font-weight:800}
+.place:disabled{filter:grayscale(.85);opacity:.64;cursor:default}
+.place:enabled:hover,.mapLink:hover{border-color:#ffcf45;background:#32326f}
+.place:focus-visible,.mapLink:focus-visible{outline:3px solid #ffda69}
+.mapLink{display:block;margin:16px auto 0;padding:9px 24px;font-weight:700}
+#resultStars{position:absolute;top:120%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#16183bee;padding:8px 18px;border-radius:20px}
+#saveHint{font-size:13px;color:#d2dafa}
+@media(max-width:540px){#places{grid-template-columns:repeat(2,minmax(0,1fr))}.place canvas{height:51px;object-fit:cover}}
 </style>
 </head>
 <body>
@@ -108,7 +120,7 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
   <canvas id="cv" aria-label="מסך המשחק"></canvas>
 
   <div class="hud hidden" id="hud">
-    <div id="route"><span id="levelText"></span><div id="track"></div></div><div class="pill wt" id="wt" title="ב־130 ק״ג נפסלים">
+    <div id="route"><span id="levelText"></span><div id="track"></div><span id="resultStars" class="hidden" role="status"></span></div><div class="pill wt" id="wt" title="ב־130 ק״ג נפסלים">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 8.5a3.5 3.5 0 1 1 7 0" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="4.5" y="8" width="15" height="13" rx="5.5" fill="currentColor"/></svg>
       <b id="kg">104</b><span class="u">ק״ג</span>
       <div class="gauge"><i id="gfill"></i></div>
@@ -124,7 +136,11 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
       <div class="ring"></div>
       <div class="avatar"><canvas id="av" width="272" height="272"></canvas></div>
 
-      <section id="pMenu">
+      <section id="pMap" class="hidden">
+<h2>מפת השלבים</h2><div id="sumStars"></div>
+<p class="sub">כוכב לסיום השלב, כוכב לאיסוף פריט וכוכב למעבר ללא פגיעה.</p>
+<div id="places"></div><div id="saveHint"></div><button class="mapLink" id="mapBack">חזרה</button>
+</section><section id="pMenu">
         <h2>ריצה בלי סופגנייה</h2>
         <p class="tag">מהעיר עד החלל · קופצים מעל מכשולים נמוכים ומתכופפים מתחת למעופפים.</p>
         <div class="rules">
@@ -135,7 +151,7 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
         </div>
         <div class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span>ירוק לאיסוף, אדום למכשולים. בזהב: ◆ מגן לפגיעה אחת, U מגנט, ×2 ניקוד לאיסוף. ב־130 ק״ג הריצה מסתיימת.</span></div>
         <p class="keys"><span class="kb"><kbd>↑</kbd> או <kbd>רווח</kbd> קפיצה &nbsp;·&nbsp; <kbd>↓</kbd> התכופפות &nbsp;·&nbsp; <kbd>P</kbd> הפסקה</span><span class="tc">הכפתורים למטה, או הקשה לקפיצה והחלקה למטה להתכופפות</span></p>
-        <button class="btn" id="go">יוצאים לדרך!</button>
+        <button class="btn" id="go">יוצאים לדרך!</button><button class="mapLink">מפת השלבים</button>
         <div class="best" id="bestM"></div>
       </section>
 
@@ -151,14 +167,14 @@ kbd{display:inline-block;min-width:26px;padding:0 7px;border-radius:7px;backgrou
           <div class="stat"><b id="oAte">0</b><span>פגיעות</span></div>
           <div class="stat"><b id="oTime">0</b><span>שניות בריצה</span></div>
         </div>
-        <button class="btn hidden" id="retry">נסה שוב</button><button class="btn" id="again">התחל מחדש</button>
+        <button class="btn hidden" id="retry">נסה שוב</button><button class="btn" id="again">התחל מחדש</button><button class="mapLink">מפת השלבים</button>
       </section>
 
       <section id="pPause" class="hidden">
         <h2>הפסקה קצרה</h2>
         <p class="sub">אסוף פריטים ירוקים ובונוסים מוזהבים. כל בונוס מחליף את הקודם.</p>
         <div style="height:18px"></div>
-        <button class="btn" id="cont">ממשיכים</button>
+        <button class="btn" id="cont">ממשיכים</button><button class="mapLink">מפת השלבים</button>
       </section>
     </div>
   </div>
@@ -277,6 +293,55 @@ function obY(o){return o.k==='l'?o.y+Math.sin(t*4+o.b)*(level>=4?9:3):o.y}
 const stages=worlds.map(([name],i)=>[name,100+i*20]);
 let level=0,baseDist=0,savePoint=null;
 const bars=stages.map(()=>{const i=document.createElement('i'),b=document.createElement('b');i.append(b);$('track').append(i);return b});
+const saveKey='bliWorldsV1';
+let ratings=stages.map(()=>0),saved=null,backPanel='pMenu',backState='menu',storageOK=true;
+function loadProgress(){
+ try{
+ const data=JSON.parse(localStorage.getItem(saveKey)||'null');
+ if(!data)return;
+ if(Array.isArray(data.stars)&&data.stars.length===8&&data.stars.every(n=>Number.isInteger(n)&&n>=0&&n<=3))ratings=data.stars;
+ const q=data.point;
+ if(q&&Number.isInteger(q.level)&&q.level>=0&&q.level<8&&['score','dist','t','kg','eaten','collected'].every(k=>Number.isFinite(q[k])&&q[k]>=0)&&q.kg>=MIN_KG&&q.kg<MAX_KG)saved=q;
+ }catch(e){storageOK=false}
+}
+loadProgress();
+function writeSave(point){
+ saved=point;
+ try{localStorage.setItem(saveKey,JSON.stringify({stars:ratings,point}));storageOK=true}catch(e){storageOK=false}
+}
+function rating(){return 1+Number(eaten===savePoint.eaten)+Number(collected>savePoint.collected)}
+function award(){
+ const stars=rating();ratings[level]=Math.max(stars,ratings[level]);
+ $('resultStars').textContent='שלב '+(level+1)+'  '+'★'.repeat(stars)+'☆'.repeat(3-stars);
+ $('resultStars').classList.remove('hidden');
+ clearTimeout(award.timer);award.timer=setTimeout(()=>$('resultStars').classList.add('hidden'),1700);
+}
+function choose(i){
+ if(i<0||i>7||(i&&!ratings[i-1]))return;
+ start(false,i);
+}
+function continueSaved(){if(saved){savePoint=saved;start(true)}else start()}
+function mapOpen(){
+ if(st==='map')return;
+ backState=st;backPanel=st==='pause'?'pPause':st==='over'?'pOver':'pMenu';st='map';
+ const grid=$('places');grid.replaceChildren();
+ $('sumStars').textContent=ratings.reduce((a,b)=>a+b,0)+' מתוך 24 כוכבים';
+ $('saveHint').textContent=storageOK?'בחירה מתחילה ריצה חדשה מהשלב שבחרת. ההתקדמות נשמרת בדפדפן הזה.':'השמירה בדפדפן אינה זמינה. ההתקדמות תישמר רק עד סגירת הדף.';
+ stages.forEach(([name,len],i)=>{
+ const el=document.createElement('button'),pic=document.createElement('canvas');
+ el.className='place';el.disabled=!!(i&&!ratings[i-1]);pic.width=320;pic.height=144;pic.setAttribute('aria-hidden','true');
+ const orig=[cx,W,level,dist];
+ try{cx=pic.getContext('2d');W=640;level=i;dist=0;cx.setTransform(.5,0,0,.5,0,-30);landscape(0,640,60,348)}finally{[cx,W,level,dist]=orig}
+ el.append(pic);
+ const title=document.createElement('b'),info=document.createElement('span');
+ title.textContent=(i+1)+' · '+name;
+ info.textContent=el.disabled?'נעול':len+' מ׳  '+'★'.repeat(ratings[i])+'☆'.repeat(3-ratings[i]);
+ el.append(title,info);el.addEventListener('click',()=>choose(i));grid.append(el);
+ });
+ show('pMap');ovl.scrollTop=0;$('places').firstElementChild.focus({preventScroll:true});
+}
+function mapBack(){st=backState;show(backPanel);ovl.scrollTop=0;$(backPanel).querySelector('.mapLink').focus({preventScroll:true})}
+
 function route(){
  const [name,len]=stages[level],m=clamp((dist-baseDist)/40,0,len);
  const label='שלב '+(level+1)+' · '+name+' · '+Math.floor(m)+' מתוך '+len+' מ׳'+(remain>0?' · '+powers[power]+' '+Math.ceil(remain)+' ש׳':'');
@@ -289,8 +354,9 @@ function checkpoint(){
  baseDist=dist;route();
 }
 function advance(){
- if(level===7){finalScore=total();over(true);return}
- level++;obs=[];items=[];spawnT=.55;kg=Math.min(kg,START_KG);hud();checkpoint();
+ award();
+ if(level===7){writeSave(null);finalScore=total();over(true);return}
+ level++;obs=[];items=[];spawnT=.55;kg=Math.min(kg,START_KG);hud();checkpoint();writeSave(savePoint);
  sparkle(p.x,G-110,['#ffda68','#fff','#60e1fd']);bump('levelText');
 }
 function reset(){
@@ -866,14 +932,17 @@ function drawIcons(){
 /* ---------- זרימת משחק ---------- */
 const ovl=$('ovl');
 function show(panel){
-  for(const id of['pMenu','pOver','pPause'])$(id).classList.toggle('hidden',id!==panel);
+  for(const id of['pMenu','pOver','pPause','pMap'])$(id).classList.toggle('hidden',id!==panel);
   ovl.classList.remove('hidden');
   const c=ovl.querySelector('.card');c.style.animation='none';void c.offsetWidth;c.style.animation='';
-  $('hud').classList.toggle('hidden',panel==='pMenu');
+  $('hud').classList.toggle('hidden',panel==='pMenu'||panel==='pMap');
 }
-function start(retry=false){
+function start(retry=false,from=0){
+ $('resultStars').classList.add('hidden');
  const pt=savePoint;reset();
  if(retry===true&&pt){({level,dist,score,kg,t,eaten,collected}=pt);hud();checkpoint()}
+ else if(from){level=from;checkpoint()}
+ writeSave(savePoint);
  $('bd').classList.remove('on');st='play';ovl.classList.add('hidden');$('hud').classList.remove('hidden');$('sc').textContent=total();last=performance.now()}
 function pause(){if(st!=='play')return;st='pause';show('pPause');avFat=fatShow;avMood=0}
 function resume(){if(st!=='pause')return;st='play';ovl.classList.add('hidden');last=performance.now()}
@@ -881,7 +950,7 @@ function end(){finalScore=total();st='dying';dieT=1.2;shake=.55;flash=1;duckHold
 function over(won=false){
   st='over';const s=finalScore,rec=s>best&&s>0;
   $('finishTitle').textContent=won?'הגעת לקו הסיום!':'הריצה הסתיימה';
-  $('overMsg').textContent=won?'השלמת את כל שמונת השלבים!':'שלב '+(level+1)+' · '+stages[level][0]+' — הגעת למגבלת המשחק.';
+  $('overMsg').textContent=won?'סיימת את המסלול! '+ratings.reduce((a,b)=>a+b,0)+' מתוך 24 כוכבים':'שלב '+(level+1)+' · '+stages[level][0]+' — הגעת למגבלת המשחק.';
   $('retry').classList.toggle('hidden',won||level===0);
   $('retry').textContent='נסה שוב משלב '+(level+1);
   if(rec){best=s;try{localStorage.setItem('bliSufganiaBest',best)}catch(e){}}
@@ -910,7 +979,10 @@ function loop(now){
 }
 
 /* ---------- שליטה ---------- */
-$('go').addEventListener('click',start);
+if(saved&&saved.level)$('go').textContent='המשך משלב '+(saved.level+1);
+$('go').addEventListener('click',continueSaved);
+['pMenu','pOver','pPause'].forEach(id=>$(id).querySelector('.mapLink').addEventListener('click',mapOpen));
+$('mapBack').addEventListener('click',mapBack);
 $('retry').addEventListener('click',()=>start(true));
 $('again').addEventListener('click',start);
 $('cont').addEventListener('click',resume);
@@ -921,10 +993,12 @@ for(const ev of['pointerup','pointerleave','pointercancel'])bj.addEventListener(
 bd.addEventListener('pointerdown',e=>{e.preventDefault();bd.classList.add('on');duckHold=true});
 for(const ev of['pointerup','pointerleave','pointercancel'])bd.addEventListener(ev,()=>{bd.classList.remove('on');duckHold=false});
 addEventListener('keydown',e=>{
+  if(st==='map'){if(e.code==='Escape'){e.preventDefault();mapBack()}return}
+  if(e.code==='Space'&&st!=='play'&&document.activeElement?.tagName==='BUTTON')return;
   if(['ArrowUp','Space','KeyW','Enter'].includes(e.code)){
     if(e.code==='Enter'&&document.activeElement&&document.activeElement.tagName==='BUTTON')return;
     e.preventDefault();if(e.repeat&&st!=='play')return;
-    if(st==='menu'||st==='over')start(st==='over'&&!$('retry').classList.contains('hidden'));else if(st==='pause')resume();else jump();
+    if(st==='menu')continueSaved();else if(st==='over')start(!$('retry').classList.contains('hidden'));else if(st==='pause')resume();else jump();
   }
   if(['ArrowDown','KeyS'].includes(e.code)){e.preventDefault();duckHold=true}
   if(['KeyP','Escape'].includes(e.code)){st==='play'?pause():resume()}
