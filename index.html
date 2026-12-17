@@ -704,12 +704,12 @@ function neck(nb){
 }
 /* ראש לפי התמונה: כל הקואורדינטות נמדדו מהתמונה (פיקסלים), מרכז הפנים x=212, קו העיניים y=266 */
 const HK=.115;
-function drawHeadDrawn(x,nb,f,md){
+function drawHead(x,nb,f,md){
   const blink=(tt%4.3)<.13,fat=Math.max(0,f-1.3)*.15;
   cx.save();cx.translate(x,nb-(480-266)*HK);cx.scale(HK*(1+fat*.42),HK);cx.translate(-212,-266);
   cx.lineCap='round';cx.lineJoin='round';
   /* שיער מאחור */
-  cx.fillStyle='#211711';
+  cx.fillStyle='#3a291f';
   cx.beginPath();cx.moveTo(66,262);cx.bezierCurveTo(44,190,48,118,98,72);cx.bezierCurveTo(140,36,205,26,255,34);
   cx.bezierCurveTo(310,42,350,82,366,134);cx.bezierCurveTo(376,172,374,214,366,250);cx.lineTo(80,250);cx.closePath();cx.fill();
   /* אוזניים */
@@ -788,7 +788,7 @@ function drawHeadDrawn(x,nb,f,md){
     glow(212,my+36,26,'170,95,80',.22);
   }
   /* שיער קדמי: פוני עבה שיורד על המצח, פאות בצדדים */
-  const hg=cx.createLinearGradient(0,30,0,250);hg.addColorStop(0,'#4b372b');hg.addColorStop(.5,'#2e2019');hg.addColorStop(1,'#241812');
+  const hg=cx.createLinearGradient(0,30,0,250);hg.addColorStop(0,'#7d5d47');hg.addColorStop(.5,'#5c4233');hg.addColorStop(1,'#4a3428');
   cx.fillStyle=hg;cx.beginPath();
   cx.moveTo(70,262);cx.lineTo(84,262);cx.lineTo(86,214);
   cx.bezierCurveTo(88,196,94,184,102,176);
@@ -801,14 +801,16 @@ function drawHeadDrawn(x,nb,f,md){
   cx.lineWidth=3;
   for(let k=0;k<14;k++){
     const sx=120+k*17,sy=60+Math.abs(k-6)*4;
-    cx.strokeStyle=k%3?'rgba(120,92,76,.45)':'rgba(20,12,8,.5)';
+    cx.strokeStyle=k%3?'rgba(160,126,100,.5)':'rgba(40,26,18,.45)';
     cx.beginPath();cx.moveTo(sx+20,sy);cx.bezierCurveTo(sx+5,sy+40,sx-15,sy+70,sx-28,166-(k%2)*8);cx.stroke();
   }
-  cx.strokeStyle='rgba(150,120,100,.35)';cx.lineWidth=10;cx.beginPath();cx.moveTo(110,96);cx.quadraticCurveTo(200,60,300,82);cx.stroke();
+  cx.strokeStyle='rgba(190,156,126,.4)';cx.lineWidth=10;cx.beginPath();cx.moveTo(110,96);cx.quadraticCurveTo(200,60,300,82);cx.stroke();
   cx.strokeStyle='rgba(20,12,8,.35)';cx.lineWidth=3;cx.beginPath();cx.moveTo(352,210);cx.lineTo(358,244);cx.stroke();cx.beginPath();cx.moveTo(78,222);cx.lineTo(80,258);cx.stroke();
   /* כיפה שחורה בקודקוד */
-  cx.fillStyle='#09090c';cx.beginPath();cx.ellipse(206,40,72,20,-.04,Math.PI,TAU);cx.lineTo(278,42);cx.quadraticCurveTo(206,52,134,42);cx.closePath();cx.fill();
-  cx.strokeStyle='rgba(255,255,255,.18)';cx.lineWidth=3;cx.beginPath();cx.ellipse(206,40,56,13,-.04,Math.PI*1.15,Math.PI*1.6);cx.stroke();
+  cx.save();cx.translate(210,46);cx.rotate(-.06);
+  cx.fillStyle='#0b0b10';cx.beginPath();cx.ellipse(0,0,86,32,0,Math.PI,TAU);cx.quadraticCurveTo(0,14,-86,0);cx.closePath();cx.fill();
+  cx.strokeStyle='rgba(255,255,255,.2)';cx.lineWidth=5;cx.beginPath();cx.ellipse(0,0,64,21,0,Math.PI*1.18,Math.PI*1.55);cx.stroke();
+  cx.restore();
   cx.restore();
 }
 function drawP(){
@@ -889,32 +891,6 @@ function bust(f){
   for(const sd of[-1,1]){cx.beginPath();cx.moveTo(sd*9.5,-7);cx.lineTo(sd*1+.6,14);cx.lineTo(sd*18,5);cx.closePath();cx.fill();cx.stroke()}
   cx.strokeStyle='#d3d9e3';cx.beginPath();cx.moveTo(1.6,14);cx.lineTo(2.4,50);cx.stroke();
   cx.fillStyle='#b7bfcc';circ(3.4,26,1.2);circ(3.6,38,1.2);
-}
-
-/* הראש מהתמונה: חתוך מהרקע, צבעים מתוקנים. קואורדינטות בפיקסלים של התמונה, הסנטר ב־(215,488) */
-const HEAD_IMG=new Image();HEAD_IMG.src='./assets/head.webp';
-function drawHead(x,nb,f,md){
-  if(!HEAD_IMG.complete||!HEAD_IMG.naturalWidth)return drawHeadDrawn(x,nb,f,md);
-  const fat=Math.max(0,f-1.3)*.15;
-  cx.save();cx.translate(x,nb);cx.scale(HK*(1+fat*.45),HK);cx.translate(-215,-488);
-  cx.fillStyle='rgba(60,40,60,.22)';cx.beginPath();cx.ellipse(220,500,95,22,0,0,TAU);cx.fill();
-  cx.drawImage(HEAD_IMG,38,14,349,516);
-  /* כיפה */
-  cx.save();cx.translate(212,44);cx.rotate(-.07);
-  cx.fillStyle='#0b0b10';cx.strokeStyle='#2a1c24';cx.lineWidth=7;
-  cx.beginPath();cx.ellipse(0,0,84,36,0,Math.PI,TAU);cx.quadraticCurveTo(0,16,-84,0);cx.closePath();cx.fill();cx.stroke();
-  cx.strokeStyle='rgba(255,255,255,.22)';cx.lineWidth=5;cx.beginPath();cx.ellipse(0,0,62,24,0,Math.PI*1.18,Math.PI*1.55);cx.stroke();
-  cx.restore();
-  if(md===-1){
-    glow(128,345,60,'240,90,90',.35);glow(302,338,60,'240,90,90',.35);
-    cx.fillStyle='#fff';for(const[a,b,r] of[[-40,-4,5],[34,10,4.5],[-20,26,4],[44,-8,4],[6,30,3.5],[-6,-10,3]]){cx.beginPath();cx.arc(212+a,412+b,r,0,TAU);cx.fill()}
-    cx.fillStyle='#c4163c';cx.beginPath();cx.ellipse(236,420,9,6,.3,0,TAU);cx.fill();
-  }else if(md===1){
-    for(const[a,b] of[[96,150],[330,140]]){cx.save();cx.translate(a,b);cx.rotate(tt*3);cx.fillStyle='#ffe57a';cx.beginPath();for(let k=0;k<8;k++){const r=k%2?5:16,an=k*Math.PI/4;cx.lineTo(Math.cos(an)*r,Math.sin(an)*r)}cx.fill();cx.restore()}
-  }else if(md===-2){
-    cx.fillStyle='rgba(140,200,255,.9)';cx.beginPath();cx.moveTo(340,190);cx.quadraticCurveTo(356,222,340,232);cx.quadraticCurveTo(324,222,340,190);cx.fill();
-  }
-  cx.restore();
 }
 
 /* ---------- אוכל ---------- */
